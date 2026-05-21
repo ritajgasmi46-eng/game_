@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=none">
+    <title>Super Arcade 3-Lives Edition</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            background: #0f172a;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Cairo', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.8);
+            border: 6px solid #fff;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #38bdf8;
+        }
+
+        canvas {
+            display: block;
+            background: linear-gradient(to bottom, #38bdf8 0%, #bae6fd 70%, #e0f2fe 100%);
+            width: 100%;
+            height: 100%;
+        }
+
+        /* شريط الـ HUD العلوي الشامل للنقاط والقلوب */
+        .hud-container {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .hud-box {
+            font-size: 20px;
+            font-weight: 900;
+            color: #FFD700;
+            background: #000;
+            border: 3px solid #fff;
+            padding: 6px 20px;
+            border-radius: 10px;
+            box-shadow: 3px 3px 0px #000;
+        }
+
+        /* حاوية القلوب الكلاسيكية الحمراء */
+        .lives-container {
+            display: flex;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 3px solid #fff;
+            padding: 6px 15px;
+            border-radius: 10px;
+            box-shadow: 3px 3px 0px #000;
+        }
+
+        .heart {
+            font-size: 22px;
+            color: #ef4444;
+            text-shadow: 0 0 5px #000;
+            transition: all 0.3s ease;
+        }
+
+        .heart.lost {
+            color: #4b5563; /* قلب رمادي عند الفقدان */
+            transform: scale(0.8);
+        }
+
+        /* شاشات الواجهة الكلاسيكية */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #1e1b4b; 
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .overlay h1 {
+            font-size: 50px;
+            font-weight: 900;
+            color: #fff;
+            margin: 0 0 10px 0;
+            text-shadow: 4px 4px 0px #db2777, 7px 7px 0px #000;
+        }
+
+        .overlay p {
+            font-size: 18px;
+            color: #38bdf8;
+            font-weight: 700;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        /* زر الآركيد البارز */
+        .btn {
+            background: #db2777;
+            color: white;
+            border: 4px solid #fff;
+            padding: 12px 40px;
+            font-size: 24px;
+            font-weight: 900;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 6px 0px #9d174d, 0 10px 15px rgba(0,0,0,0.5);
+            transition: all 0.1s ease;
+        }
+
+        .btn:hover { background: #ec4899; }
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0px #9d174d, 0 4px 5px rgba(0,0,0,0.5);
+        }
+
+        /* أزرار التحكم اللمسية للهاتف */
+        #mobileControls {
+            display: none;
+            width: 100%;
+            max-width: 800px;
+            justify-content: space-between;
+            padding: 15px 30px;
+            z-index: 30;
+        }
+
+        .touch-btn {
+            width: 65px;
+            height: 65px;
+            background: #312e81;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 28px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 6px 0 #1e1b4b;
+        }
+        
+        .touch-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #1e1b4b;
+            background: #4338ca;
+        }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 850px) {
+            #gameContainer {
+                width: 95vw;
+                height: 58vw;
+                border-width: 4px;
+            }
+            #mobileControls { display: flex; }
+            .overlay h1 { font-size: 32px; }
+            .overlay p { font-size: 14px; }
+            .btn { font-size: 18px; padding: 8px 25px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gameContainer">
+        <div class="hud-container hidden" id="hudContainer">
+            <div class="lives-container" id="livesBox">
+                <span class="heart" id="heart1">❤️</span>
+                <span class="heart" id="heart2">❤️</span>
+                <span class="heart" id="heart3">❤️</span>
+            </div>
+            <div class="hud-box">SCORE: <span id="score">00000</span></div>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+        <div id="startScreen" class="overlay">
+            <h1>SUPER ARCADE</h1>
+            <p>لديكِ 3 قلوب للمحاولة! اجمعي الذهب واقضي على الأعداء بالقفز فوقهم</p>
+            <button class="btn" onclick="startGame(true)">START GAME</button>
+        </div>
+
+        <div id="gameOverScreen" class="overlay hidden">
+            <h1 style="text-shadow: 4px 4px 0px #dc2626, 7px 7px 0px #000;">GAME OVER</h1>
+            <p style="color: #ef4444;">نفدت جميع القلوب والمحاولات!</p>
+            <button class="btn" style="background: #dc2626; box-shadow: 0 6px 0px #991b1b;" onclick="startGame(true)">TRY AGAIN</button>
+        </div>
+
+        <div id="winScreen" class="overlay hidden">
+            <h1 style="text-shadow: 4px 4px 0px #16a34a, 7px 7px 0px #000;">STAGE CLEAR</h1>
+            <p id="finalScore" style="color: #4ade80; margin-bottom: 20px; font-weight: bold;"></p>
+            <button class="btn" style="background: #16a34a; box-shadow: 0 6px 0px #14532d;" onclick="startGame(true)">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <div id="mobileControls">
+        <div style="display: flex; gap: 20px;">
+            <div class="touch-btn" id="btnLeft">◀</div>
+            <div class="touch-btn" id="btnRight">▶</div>
+        </div>
+        <div class="touch-btn" id="btnJump" style="background: #db2777; box-shadow: 0 6px 0 #9d174d;">▲</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        let score = 0;
+        let lives = 3; // عدد المحاولات (القلوب)
+        let camera = { x: 0 };
+        let gameState = 'start'; 
+        let platforms = [];
+        let enemies = [];
+        let decorations = [];
+        let airCoins = []; 
+        let popUpCoins = []; 
+        let flag = {};
+
+        const keys = { right: false, left: false, up: false };
+
+        // أزرار التحكم بالكمبيوتر
+        window.addEventListener('keydown', (e) => {
+            if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if(e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if(e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = false;
+        });
+
+        // تحكم اللمس للهاتف
+        function setupMobileButtons() {
+            const bindTouch = (elId, keyProp) => {
+                const el = document.getElementById(elId);
+                el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyProp] = true; });
+                el.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyProp] = false; });
+            };
+            bindTouch('btnLeft', 'left');
+            bindTouch('btnRight', 'right');
+            bindTouch('btnJump', 'up');
+        }
+        setupMobileButtons();
+
+        // كلاس البطلة
+        class Player {
+            constructor() {
+                this.width = 36;
+                this.height = 58;
+                this.x = 100;
+                this.y = 100;
+                this.vx = 0;
+                this.vy = 0;
+                this.speed = 6.0;
+                this.jumpPower = -15.0; 
+                this.gravity = 0.75;  
+                this.grounded = false;
+                this.facing = 'right';
+                this.isInvincible = false; // حماية مؤقتة عند عودة الحياة
+                this.invincibleTimer = 0;
+            }
+
+            update(platforms) {
+                if(gameState !== 'playing') return;
+
+                if (this.isInvincible) {
+                    this.invincibleTimer--;
+                    if (this.invincibleTimer <= 0) this.isInvincible = false;
+                }
+
+                if (keys.right) { this.vx = this.speed; this.facing = 'right'; }
+                else if (keys.left) { this.vx = -this.speed; this.facing = 'left'; }
+                else this.vx = 0;
+
+                if (keys.up && this.grounded) {
+                    this.vy = this.jumpPower;
+                    this.grounded = false;
+                }
+
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 0) this.x = 0;
+                this.grounded = false;
+
+                platforms.forEach(plat => {
+                    if (this.x < plat.x + plat.w && this.x + this.width > plat.x &&
+                        this.y < plat.y + plat.h && this.y + this.height > plat.y) {
+                        
+                        if (this.vy > 0 && this.y + this.height - this.vy <= plat.y + 12) {
+                            this.grounded = true;
+                            this.vy = 0;
+                            this.y = plat.y - this.height;
+                        }
+                        else if (this.vy < 0 && this.y - this.vy >= plat.y + plat.h - 14) {
+                            this.vy = 2; 
+                            this.y = plat.y + plat.h;
+                            
+                            if (plat.type === 'block' && !plat.hasBeenHit) {
+                                plat.hasBeenHit = true; 
+                                addScore(10);
+                                popUpCoins.push({ x: plat.x + plat.w/2, y: plat.y, maxId: 30, currentId: 0 });
+                            }
+                        }
+                    }
+                });
+
+                // السقوط في الهاوية يسبب فقدان قلب فوراً
+                if (this.y > canvas.height + 100) {
+                    handlePlayerHit();
+                }
+                
+                if (this.x + this.width > flag.x && this.x < flag.x + flag.w) endGame('won');
+            }
+
+            draw() {
+                // وميض البطلة في حالة الحماية المؤقتة
+                if (this.isInvincible && Math.floor(this.invincibleTimer / 4) % 2 === 0) return;
+
+                ctx.save();
+                ctx.translate(this.x - camera.x, this.y);
+
+                if(this.facing === 'left') {
+                    ctx.translate(this.width, 0);
+                    ctx.scale(-1, 1);
+                }
+                
+                // شعر وردي
+                ctx.fillStyle = "#ff2a85";
+                ctx.fillRect(2, 12, 32, 24);
+                ctx.fillRect(-2, 22, 6, 14); 
+
+                // فستان جينز أزرق
+                ctx.fillStyle = "#2563eb"; 
+                ctx.fillRect(5, 34, 26, 20);
+                ctx.fillStyle = "#db2777"; 
+                ctx.fillRect(3, 54, 10, 5); ctx.fillRect(23, 54, 10, 5);
+
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(7, 28, 22, 7);
+
+                // تفاصيل الوجه والأنمي
+                ctx.fillStyle = "#ffedd5";
+                ctx.fillRect(7, 14, 22, 15);
+                ctx.fillStyle = "#000"; 
+                ctx.fillRect(20, 16, 4, 5);
+                ctx.fillStyle = "#f43f5e"; 
+                ctx.fillRect(24, 23, 3, 2);
+
+                // قبعة الفطر الحمراء
+                ctx.fillStyle = "#e11d48";
+                ctx.beginPath();
+                ctx.ellipse(18, 11, 22, 13, 0, 0, Math.PI, true);
+                ctx.fill();
+                ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.stroke();
+                
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath(); ctx.arc(9, 7, 3, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(18, 4, 4, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(27, 7, 3, 0, Math.PI*2); ctx.fill();
+                
+                ctx.restore();
+            }
+        }
+
+        class Platform {
+            constructor(x, y, w, h, type = 'ground') {
+                this.x = x; this.y = y; this.w = w; this.h = h; this.type = type;
+                this.hasBeenHit = false; 
+            }
+            draw() {
+                if (this.type === 'ground') {
+                    ctx.fillStyle = "#78350f";
+                    ctx.fillRect(this.x - camera.x, this.y, this.w, this.h);
+                    ctx.fillStyle = "#22c55e"; 
+                    ctx.fillRect(this.x - camera.x, this.y, this.w, 15);
+                } else {
+                    if (!this.hasBeenHit) {
+                        ctx.fillStyle = "#eab308";
+                        ctx.fillRect(this.x - camera.x, this.y, this.w, this.h);
+                        ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+                        ctx.strokeRect(this.x - camera.x, this.y, this.w, this.h);
+                        ctx.fillStyle = "#000";
+                        ctx.font = "bold 24px Arial";
+                        ctx.fillText("?", this.x - camera.x + this.w/2 - 6, this.y + 34);
+                    } else {
+                        ctx.fillStyle = "#a16207";
+                        ctx.fillRect(this.x - camera.x, this.y, this.w, this.h);
+                        ctx.strokeStyle = "#451a03"; ctx.lineWidth = 3;
+                        ctx.strokeRect(this.x - camera.x, this.y, this.w, this.h);
+                    }
+                }
+            }
+        }
+
+        // كلاس الأعداء
+        class Enemy {
+            constructor(x, y, range) {
+                this.x = x; this.y = y; this.startX = x;
+                this.width = 32; this.height = 32;
+                this.range = range; this.speed = 1.8;
+                this.direction = 1;
+                this.alive = true;
+            }
+            update() {
+                if (!this.alive || gameState !== 'playing') return;
+                
+                this.x += this.speed * this.direction;
+                if (this.x > this.startX + this.range || this.x < this.startX) {
+                    this.direction *= -1; 
+                }
+
+                if (player.x < this.x + this.width && player.x + player.width > this.x &&
+                    player.y < this.y + this.height && player.y + player.height > this.y) {
+                    
+                    if (player.vy > 0 && player.y + player.height - player.vy <= this.y + 14) {
+                        this.alive = false; 
+                        player.vy = -12;   
+                        addScore(20);      
+                    } else {
+                        // في حالة اللمس الجانبي يتم خصم قلب
+                        if (!player.isInvincible) {
+                            handlePlayerHit();
+                        }
+                    }
+                }
+            }
+            draw() {
+                if (!this.alive) return;
+                ctx.save();
+                ctx.translate(this.x - camera.x, this.y);
+                
+                ctx.fillStyle = "#701a75"; 
+                ctx.beginPath();
+                ctx.ellipse(16, 14, 16, 14, 0, 0, Math.PI, true);
+                ctx.fill();
+                ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.stroke();
+
+                ctx.fillStyle = "#f472b6"; 
+                ctx.fillRect(8, 14, 16, 18);
+                ctx.strokeRect(8, 14, 16, 18);
+
+                ctx.fillStyle = "#fff";
+                ctx.fillRect(10, 16, 4, 4); ctx.fillRect(18, 16, 4, 4);
+                ctx.fillStyle = "#000";
+                ctx.fillRect(11, 17, 2, 2); ctx.fillRect(19, 17, 2, 2);
+
+                ctx.restore();
+            }
+        }
+
+        // كلاس النقود الحرة الطائرة في مسارات مناسبة ومدروسة
+        class AirCoin {
+            constructor(x, y) {
+                this.x = x; this.y = y; this.w = 20; this.h = 20;
+                this.collected = false;
+                this.bounceTimer = Math.random() * 10; // حركة تموجية خفيفة تجعلها جميلة
+            }
+            update() {
+                if (this.collected || gameState !== 'playing') return;
+                this.bounceTimer += 0.05;
+                if (player.x < this.x + this.w && player.x + player.width > this.x &&
+                    player.y < this.y + this.h && player.y + player.height > this.y) {
+                    this.collected = true;
+                    addScore(5); 
+                }
+            }
+            draw() {
+                if (this.collected) return;
+                ctx.save();
+                let hoverY = this.y + Math.sin(this.bounceTimer) * 4; // تموج النقود في الجو
+                ctx.fillStyle = "#facc15";
+                ctx.beginPath();
+                ctx.arc(this.x - camera.x + 10, hoverY + 10, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+                // تفاصيل لمعان العملة بالداخل
+                ctx.fillStyle = "#f59e0b";
+                ctx.fillRect(this.x - camera.x + 8, hoverY + 5, 4, 10);
+                ctx.restore();
+            }
+        }
+
+        function drawPopUpCoins() {
+            for (let i = popUpCoins.length - 1; i >= 0; i--) {
+                let p = popUpCoins[i];
+                p.currentId += 2;
+                let currentY = p.y - p.currentId;
+                
+                ctx.save();
+                ctx.fillStyle = "#facc15";
+                ctx.beginPath();
+                ctx.arc(p.x - camera.x, currentY, 10, 0, Math.PI*2);
+                ctx.fill();
+                ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.restore();
+
+                if (p.currentId >= p.maxId) popUpCoins.splice(i, 1);
+            }
+        }
+
+        // تحسين تصميم وزينة الورود لتصبح فائقة الجمال والروعة
+        class Decoration {
+            constructor(x, y, type) { this.x = x; this.y = y; this.type = type; }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x - camera.x, this.y);
+                if (this.type === 'pipe') {
+                    ctx.fillStyle = "#16a34a";
+                    ctx.fillRect(4, 15, 32, 40); ctx.fillRect(0, 0, 40, 15);
+                    ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+                    ctx.strokeRect(0, 0, 40, 15); ctx.strokeRect(4, 15, 32, 40);
+                } else if (this.type === 'flower') {
+                    // ساق الوردة وأوراقها الخضراء الجميلة
+                    ctx.strokeStyle = "#15803d"; ctx.lineWidth = 3.5;
+                    ctx.beginPath(); ctx.moveTo(20, 20); ctx.lineTo(20, 45); ctx.stroke();
+                    ctx.fillStyle = "#22c55e";
+                    ctx.beginPath(); ctx.ellipse(13, 33, 6, 3, Math.PI/4, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(27, 30, 6, 3, -Math.PI/4, 0, Math.PI*2); ctx.fill();
+
+                    // رسم بتلات الوردة الكرتونية الزاهية berlins (متعددة الألوان والطبقات)
+                    ctx.fillStyle = "#f43f5e"; // اللون الوردي/الأحمر الأساسي للبتلات
+                    let petals = [[20,8], [11,15], [29,15], [14,24], [26,24]];
+                    petals.forEach(p => {
+                        ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, Math.PI*2); ctx.fill();
+                    });
+                    
+                    // قلب الوردة الأصفر الفاقع والجميل بالمنتصف
+                    ctx.fillStyle = "#facc15"; 
+                    ctx.beginPath(); ctx.arc(20, 17, 6, 0, Math.PI*2); ctx.fill();
+                    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        class Flag {
+            constructor(x, y) { this.x = x; this.y = y; this.w = 10; this.h = 280; }
+            draw() {
+                ctx.fillStyle = "#fff";
+                ctx.fillRect(this.x - camera.x, this.y, this.w, this.h);
+                ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.strokeRect(this.x - camera.x, this.y, this.w, this.h);
+                ctx.fillStyle = "#dc2626";
+                ctx.beginPath();
+                ctx.moveTo(this.x - camera.x + 10, this.y);
+                ctx.lineTo(this.x - camera.x + 85, this.y + 35);
+                ctx.lineTo(this.x - camera.x + 10, this.y + 70);
+                ctx.fill(); ctx.stroke();
+            }
+        }
+
+        function addScore(amount) {
+            score += amount;
+            scoreElement.innerText = String(score).padStart(5, '0');
+        }
+
+        // التعامل مع لمس العدو (نظام القلوب)
+        function handlePlayerHit() {
+            lives--;
+            updateHeartsUI();
+
+            if (lives <= 0) {
+                endGame('gameover');
+            } else {
+                // إعادة البطلة لنقطة البداية الآمنة مع تفعيل الحماية المؤقتة
+                player.x = 100;
+                player.y = 100;
+                player.vx = 0;
+                player.vy = 0;
+                player.isInvincible = true;
+                player.invincibleTimer = 90; // ثانية ونصف من الحماية الوميضية
+            }
+        }
+
+        // تحديث شكل قلوب الحياة في واجهة المستخدم العلوي
+        function updateHeartsUI() {
+            for (let i = 1; i <= 3; i++) {
+                const heartEl = document.getElementById(`heart${i}`);
+                if (i <= lives) {
+                    heartEl.classList.remove('lost');
+                    heartEl.innerText = "❤️";
+                } else {
+                    heartEl.classList.add('lost');
+                    heartEl.innerText = "🖤"; // يتحول القلب لأسود أو رمادي عند الفقدان
+                }
+            }
+        }
+
+        // بناء المرحلة مع توزيع هندسي رائع للنقود حول المنصات
+        function buildLevel() {
+            popUpCoins = [];
+            platforms = [
+                new Platform(0, 440, 850, 60),
+                new Platform(350, 310, 50, 50, 'block'), 
+                new Platform(500, 220, 50, 50, 'block'), 
+                
+                new Platform(1000, 390, 450, 110),
+                new Platform(1100, 250, 50, 50, 'block'),
+                new Platform(1200, 250, 50, 50, 'block'),
+                
+                new Platform(1600, 440, 750, 60),
+                new Platform(1800, 310, 100, 45, 'block'),
+                
+                new Platform(2500, 360, 500, 140),
+                new Platform(2650, 210, 50, 50, 'block'),
+                
+                new Platform(3250, 440, 1600, 60)
+            ];
+
+            enemies = [
+                new Enemy(220, 408, 120),
+                new Enemy(600, 408, 100),
+                new Enemy(1050, 358, 150),
+                new Enemy(1900, 408, 200),
+                new Enemy(2700, 328, 120),
+                new Enemy(3500, 408, 250)
+            ];
+
+            // النقود موضوعة في أماكن ذكية ومناسبة على شكل أقواس قفز ممتعة
+            airCoins = [
+                // قوس نقود أول الممر
+                new AirCoin(200, 340), new AirCoin(240, 300), new AirCoin(280, 340),
+                new AirCoin(515, 150), 
+                // نقود تشجع على قفز الفجوة الأولى
+                new AirCoin(880, 330), new AirCoin(920, 290), new AirCoin(960, 330), 
+                new AirCoin(1115, 180), new AirCoin(1215, 180),
+                // قوس فجوة ثانية
+                new AirCoin(1480, 320), new AirCoin(1520, 290), new AirCoin(1560, 320),
+                new AirCoin(1825, 240),
+                new AirCoin(2665, 140), new AirCoin(3100, 300)
+            ];
+
+            // زينة من الأنابيب والورود فائقة الجمال لتجميل خلفية المرحلة
+            decorations = [
+                new Decoration(120, 385, 'pipe'), new Decoration(300, 395, 'flower'),
+                new Decoration(750, 395, 'flower'), new Decoration(1350, 335, 'flower'),
+                new Decoration(1650, 395, 'flower'), new Decoration(2800, 315, 'flower'),
+                new Decoration(3800, 385, 'pipe'), new Decoration(4100, 395, 'flower')
+            ];
+
+            flag = new Flag(4500, 160);
+        }
+
+        let player = new Player();
+
+        function startGame(resetAll = false) {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('winScreen').classList.add('hidden');
+            document.getElementById('hudContainer').classList.remove('hidden');
+            
+            player = new Player();
+            
+            if (resetAll) {
+                score = 0;
+                lives = 3;
+                scoreElement.innerText = "00000";
+            }
+            
+            updateHeartsUI();
+            camera.x = 0;
+            buildLevel();
+            gameState = 'playing';
+        }
+
+        function endGame(state) {
+            gameState = state;
+            document.getElementById('hudContainer').classList.add('hidden');
+            if(state === 'gameover') {
+                document.getElementById('gameOverScreen').classList.remove('hidden');
+            } else if (state === 'won') {
+                document.getElementById('winScreen').classList.remove('hidden');
+                document.getElementById('finalScore').innerText = `TOTAL SCORE: ${score}`;
+            }
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if(gameState === 'playing') {
+                player.update(platforms);
+                enemies.forEach(enemy => enemy.update());
+                airCoins.forEach(coin => coin.update());
+
+                camera.x = player.x - 300; 
+                if (camera.x < 0) camera.x = 0; 
+            }
+
+            // رسم المكونات
+            decorations.forEach(dec => dec.draw());
+            platforms.forEach(plat => plat.draw());
+            airCoins.forEach(coin => coin.draw());
+            enemies.forEach(enemy => enemy.draw());
+            drawPopUpCoins(); 
+            flag.draw();
+            player.draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        buildLevel();
+        gameLoop();
+</script>
+</body>
+</html>
